@@ -1,0 +1,1269 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+# Étude par regression linéaire multiple de la vente d'horloges
+
+## Contexte
+
+Dans une vente aux enchères, 32 horloges anciennes différentes ont trouvé preneur. Pour chacune d’entre elles, on dispose :
+
+— du prix de vente en pounds sterling (variable Y ), (1 pound = 1.2553 euros),
+
+— de l’âge de l’horloge en années (variable X1),
+
+— du nombre de personnes qui ont fait une offre sur celle-ci (variable X2).
+
+On souhaite expliquer Y à partir de X1 et X2.
+
+```{r}
+
+library(readr)
+w<-read.table("C:/Users/DELL/Desktop/Seme City/Cours du Bachelor/Cours/TP's/Jeux de données/Etude1.txt", header = TRUE, sep = "")
+
+head(w)
+
+```
+
+```{r}
+# associons les variables
+attach(w)
+```
+
+Une première approche pour répondre au problème du contexte est de considérer le modèle de rlm
+
+## **Estimations**
+
+```{r}
+reg = lm(Y ~X1 + X2)
+summary(reg)
+```
+
+Test de Fisher : p-valeur \< 0.001, ∗ ∗ ∗ : l’utilisation du modèle de rlm est pertinente
+
+```{r}
+# Prédiction
+predict(reg, data.frame(X1 = 157, X2 = 11))
+```
+
+#On peut aussi s’intéresser :
+
+— aux intervalles de confiance pour β0, β1 et β2 au niveau 99% (par exemple) :
+
+```{r}
+confint(reg, level = 0.99)
+```
+
+— à l’ellipsoïde de confiance de (β1, β2) au niveau 99% (par exemple).
+
+```{r}
+library(ellipse)
+plot(ellipse(reg, c(2, 3), level = 0.99), type = "l")
+```
+
+— à l’intervalle de confiance pour la valeur moyenne de Y quand X1 = 157 et X2 = 11 (par exemple) :
+
+```{r}
+predict(reg, data.frame(X1 = 157, X2 = 11), interval = "confidence", level = 0.99)
+```
+
+**Validation des hypothèses**
+
+**Analyse des nuages de points**
+
+```{r}
+#On trace les nuages de points des variables par pairs :
+plot(w)
+```
+
+On remarque qu’une liaison linéaire entre Y et X1 est effectivement envisageable. C’est un peu moins clair entre Y et X2. Cette analyse amène une vague idée de modélisation ; des méthodes plus rigoureuses seront présentées dans des études futures.
+
+**Analyse graphique des résidus**
+
+On examine les résidus en faisant :
+
+```{r}
+e = residuals(reg)
+plot(e)
+abline(h = 0, col = "red")
+```
+
+On constate une relative symétrie des résidus par rapport à l’axe des abscisses et pas de structure particulière
+
+**Test 1 : Indépendance de** epsilon **et** X1, X2
+
+On trace le nuage de points {(résidusi , prédictions en (x1,i, x2,i))} : apparente. Cela est encourageant pour la validation des hypothèses standards.
+
+```{r}
+plot(reg, 1)
+```
+
+On constate que le nuage de points obtenu est difficilement ajustable par une "ligne" et la moyenne des valeurs de la ligne rouge est quasi nulle ; on admet que epsilon et X1, X2 sont indépendantes.
+
+**Test 2 : Indépendance des erreurs**
+
+```{r}
+# On examine cela avec les graphiques acf et pacf :
+par(mfrow = c(1, 2))
+acf(e)
+pacf(e)
+```
+
+On ne constate aucune structure particulière (et pas de bâtons dépassent les bornes limites, à part le premier, ce qui est normal) ; on admet l’indépendance des erreurs
+
+**Test 3 : Égalité des variances des erreurs (Homoscédasticité)**
+
+```{r}
+plot(reg, 3)
+```
+
+On ne constate pas de structure particulière, ce qui traduit une égalité des variances.
+
+On étudie l’égalité des variances avec le test de Breusch-Pagan :
+
+```{r}
+library(lmtest)
+bptest(reg)
+```
+
+Cela renvoie : p-valeur = 0.8038. Comme p-valeur \> 0.05, on admet l’égalité des variances
+
+**Test 4 : Normalité des erreurs**
+
+```{r}
+#On trace le QQ plot associé :
+plot(reg, 2)
+```
+
+On constate que les points sont à peu près alignés, ce qui traduit la normalité des erreurs.
+
+On peut vérifier cela avec le test de Shapiro-Wilk :
+
+```{r}
+shapiro.test(e)
+```
+
+Cela renvoie : p-valeur = 0.1215. Comme p-valeur \> 0.05, on admet la normalité des erreurs
+
+**Tests Compléments :**
+
+**Test 5 : Étude de la multicolinéarité**
+
+On calcule le carré du coefficient de corrélation entre X1 et X2 :
+
+```{r}
+cor(X1, X2)^2
+```
+
+Cela renvoie 0.06438861, lequel est éloigné de R2 = 0.8927. Donc, par la règle de Klein, il n’y a pas
+
+de lien linéaire entre X1 et X2.
+
+On peut obtenir la même conclusion avec les vif :
+
+```{r}
+library(car)
+vif(reg)
+```
+
+Comme les vif sont inférieurs à 5, il n’y a pas de lien linéaire entre X1 et X2
+
+**Test 6 : Détection des valeurs anormales**
+
+On étudie les distances de Cook des observations :
+
+```{r}
+plot(reg, 4)
+```
+
+Aucune d’entre elles ne dépasse 1, il n’y a pas de valeur anormale a priori.
+
+**Conclusion**
+
+L’étude statistique mise en œuvre montre que le modèle de rlm est adapté au problème ; les hypothèses permettant la validation des principaux résultats d’estimation sont vérifiées.
+
+**Etude 3 : Mensurations**
+
+**Contexte**
+
+On s’intéresse au lien éventuel entre le poids d’un homme et divers caractéristiques physiques. Pour
+
+22 hommes en bonne santé âgés de 16 à 30 ans, on dispose :
+
+— du poids en kg (variable Y ),
+
+— de la circonférence maximale de l’avant-bras en cm (variable X1),
+
+— de la circonférence maximale du biceps en cm (variable X2),
+
+— de la distance autour de la poitrine directement sous les aisselles en cm (variable X3),
+
+— de la distance autour du cou, à peu près à mi-hauteur, en cm (variable X4),
+
+— de la distance autour des épaules, mesurées autour de la pointe des omoplates, en cm (variable
+
+X5),
+
+— de la distance autour de la taille au niveau de la ligne de pantalon, en cm (variable X6),
+
+— de la hauteur de la tête aux pieds en cm (variable X7),
+
+— de la circonférence maximum du mollet en cm (variable X8),
+
+— de la circonférence de la cuisse, mesurée à mi-chemin entre le genou et le haut de la jambe, en
+
+cm (variable X9),
+
+— de la circonférence de la tête en cm (variable X10).
+
+Les données sont disponibles ici :
+
+```{r}
+w<-read.table("C:/Users/DELL/Desktop/Seme City/Cours du Bachelor/Cours/TP's/Jeux de données/Etude3.txt", header = TRUE, sep = "")
+head(w)
+```
+
+```{r}
+attach(w)
+```
+
+Objectifs : Estimer les paramètres inconnus à partir des données et étudier la qualité du modèle
+
+```{r}
+#Estimations
+reg = lm(Y ~., w)
+summary(reg)
+```
+
+```         
+p-value<0.05
+```
+
+donc l’utilisation du modèle de rlm est pertinente.
+
+Comme beaucoup de variables explicatives ne sont pas significatives, on peut éventuellement faire une sélection de variables avant toute chose.
+
+**Sélection de variables**
+
+```{r}
+help(regsubsets
+     )
+```
+
+```{r}
+library(leaps)
+v = regsubsets(Y ~., w, method = "exhaustive", nvmax = 10)
+plot(v, scale = "adjr2")
+```
+
+```{r}
+#On refait une rlm avec les variables restantes :
+reg2 = update(reg, .~. - X2 - X4 - X5)
+summary(reg2)
+```
+
+le R carré est un peu mieux que dans le modèle précédent,
+
+— Test de Fisher : p-valeur = 2.744e − 10 : cela est un peu mieux que dans le modèle précédent.
+
+Ainsi, le deuxième nouveau modèle est meilleur que le premier en termes de R carré .
+
+Il est aussi intéressant de voir si les modèles sont significativement différents. Pour ce faire, on utilise les commandes :
+
+```{r}
+anova(reg, reg2)
+```
+
+Comme p-valeur\> 0.05, les 2 modèles ne sont pas significativement différents. Dès lors, on privilégie le deuxième vu qu’il présente moins de variables explicatives et un meilleur R carré
+
+**Validation des hypothèses**
+
+**Analyse graphique groupée**
+
+On trace les graphiques nous permettant de conclure à la validation ou non des hypothèses de base :
+
+```{r}
+par(mfrow = c(2, 2))
+plot(reg2, 1:4)
+```
+
+**Étude : Anisophyllea**
+
+**Contexte**
+
+On s’intéresse à la présence d’Anisophyllea (arbustes des zones humides originaires des régions
+
+tropicales) en fonction de l’altitude. On dispose de 15 mesures avec :
+
+— un indicateur de présence (variable Y ∈ {0, 1}, avec Y = 1 pour présence),
+
+— l’altitude en mètres (variable X1).
+
+On souhaite expliquer Y à partir de X1.
+
+Les données sont disponibles ici :
+
+```{r}
+
+w<-read.table("C:/Users/DELL/Desktop/Seme City/Cours du Bachelor/Cours/TP's/Jeux de données/Etude8.txt", header = TRUE, sep = "")
+names(w)
+head(w)
+
+```
+
+```{r}
+attach(w)
+
+```
+
+**Régression logistique simple**
+
+**Nuage de points**
+
+On trace le nuage de points {(x1,i, yi), i ∈ {1, . . . , n}} :
+
+**Régression logistique simple**
+
+**Nuage de points**
+
+On trace le nuage de points {(x1,i, yi), i ∈ {1, . . . , n}} :
+
+```{r}
+plot(X1, Y)
+```
+
+Objectifs : Estimer les paramètres inconnus à partir des données et étudier la qualité du modèle.
+
+**Estimations**
+
+La modélisation de la régression logistique simple et les estimations des paramètres par la méthode du mv s’obtiennent par les commandes :
+
+Pour le modèle Probit il faur choisir : family = binomial(link = "probit")
+
+Pour le modèle cauchy il faur choisir : family = binomial(link = "cauchit")
+
+Pour le modèle Gompertz il faur choisir ::family = binomial(link = "cloglog")
+
+```{r}
+library(stats)
+reg = glm(Y ~X1, family = binomial)
+summary(reg)
+```
+
+4.  **Interprétation de l'intercept**
+
+Lorsque $X_1=0$, on a :
+
+$$
+\log \left(\frac{P(Y=1)}{1-P(Y=1)}\right)=3.377
+$$
+
+Les odds associées valent :
+
+$$
+\exp (3.377) \approx 29.3 \text {. }
+$$
+
+La probabilité correspondante est donc :
+
+$$
+P\left(Y=1 \mid X_1=0\right)=\frac{e^{3.377}}{1+e^{3.377}} \approx 0.967
+$$
+
+Lorsque \$X_1=0\$ la probabilité de succès est très élevée (environ **96,7 %**).
+
+**Interprétation du coefficient de** $X_1$
+
+Le coefficient associé à $X_1$ est négatif :
+
+$$
+\hat{\beta}_1=-0.197 .
+$$
+
+L'odds ratio correspondant est :
+
+$$
+\exp (-0.197) \approx 0.82 .
+$$
+
+« Le modèle de régression logistique indique que la variable $X_1$ exerce un effet négatif et significatif sur la probabilité de succès. Une augmentation d'une unité de $X_1$ réduit les odds de succès d'environ 18 %, toutes choses égales par ailleurs. »
+
+```{r}
+#La valeur prédite de Y quand X1 = 25 (par exemple) est donnée par les commandes :
+predict.glm(reg, data.frame(X1 = 25), type = "response")
+```
+
+Ainsi, la probabilité de trouver de l’Anisophyllea à 25 mètres d’altitude est de 0.1739867. Il y a donc de fortes chances qu’il n’y ait pas d’Anisophyllea à cette altitude.
+
+On peut aussi s’intéresser :
+
+— au test de la déviance afin de confirmer l’influence de X1 sur Y :
+
+```{r}
+anova(reg, test = "Chisq")
+```
+
+Cela renvoie : p-valeur = 0.009993 ∈]0.001, 0.01[ ∗∗, soit une influence très significative de X1 sur Y . Ce test utilisant des outils autres que celui de Wald, on ne s’étonnera pas que le résultat diffère un peu.
+
+— à l’estimateur du rapport des côtes associé à X1 :
+
+```{r}
+exp(coef(reg))
+```
+
+Cela renvoie : 0.8208606.
+
+Ainsi, l’augmentation d’une unité de X1 entraîne une augmentation des chances que {Y = 0} se réalise.
+
+— aux intervalles de confiance pour β0 et β1 au niveau 95% (par exemple).
+
+```{r}
+confint.default(reg, level = 0.95)
+```
+
+— à l’intervalle de confiance pour p(x) au niveau 95% avec x = 25 :
+
+```{r}
+logitp = predict.glm(reg, data.frame(X1 = 25), se.fit = TRUE)
+iclogit = c(logitp$fit - 1.96 * logitp$se.fit,logitp$fit + 1.96 * logitp$se.fit)
+ic = exp(iclogit) / (1 + exp(iclogit))
+ic
+```
+
+On peut représenter graphiquement la fonction p(x), x ∈ [0, 30] avec les commandes :
+
+```{r}
+plot(X1, Y)
+curve(predict(reg, data.frame(X1 = x), type = "response"), col = "red",
+add = T)
+```
+
+**Pertinence du modèle**
+
+On peut étudier la pertinence du modèle de régression logistique avec :
+
+— le test de Hosmer-Lemeshow :
+
+```{r}
+library(ResourceSelection)
+hoslem.test(Y, fitted(reg), g = 10)
+```
+
+Cela renvoie : p-valeur= 0.3551 \> 0.05, donc le modèle est bien adapté au problème
+
+— l’utilisation des résidus de Pearson :
+
+```{r}
+s2 = sum(residuals(reg, type = "pearson")^2)
+ddl = df.residual(reg)
+pvaleur = 1 - pchisq(s2, ddl)
+pvaleur
+```
+
+Cela renvoie : p-valeur= 0.4926908 \> 0.05, donc le modèle est bien adapté au problème.
+
+Tout indique que notre modèle est compatible avec les données.
+
+**Détection des valeurs anormales**
+
+On peut étudier la présence de valeurs anormales en calculant les résidus de Pearson et identifier
+
+ceux dont la magnitude dépasse 2 :
+
+```{r}
+e = rstandard(reg, type = "pearson")
+e[abs(e) > 2]
+```
+
+Cela renvoie :
+
+12
+
+2.143909
+
+Ainsi, d’après ce critère mathématique, les valeurs associées à l’individu 12 sont anormales
+
+Voyons si cela ressort avec les distances de Cook :
+
+```{r}
+cooks.distance(reg)[cooks.distance(reg) > 1]
+```
+
+L’individu 12 ressort effectivement mais la distance reste inférieure à 1. Son retrait du jeu de donnée est toutefois envisageable
+
+**Qualité du modèle**
+
+**Taux d’erreur**
+
+Afin d’examiner le taux d’erreur du modèle logistique considéré, on calculer les prédictions de
+
+groupe :
+
+```{r}
+pred.prob = predict(reg, type = "response")
+pred.mod = factor(ifelse(pred.prob > 0.5, "1", "0"))
+pred.mod
+```
+
+Pour avoir la matrice de confusion, on exécute :
+
+```{r}
+mc = table(Y, pred.mod)
+mc
+```
+
+```{r}
+#Le taux d’erreur est donné par :
+t = (sum(mc) - sum(diag(mc))) / sum(mc)
+t
+```
+
+Cela renvoie 0.2666667, soit environ 26, 66%
+
+La petitesse du taux d’erreur traduit la bonne qualité prédictive du modèle.
+
+**Courbe ROC**
+
+On obtient la courbe ROC en faisant :
+
+```{r}
+library(Epi)
+ROC(form = Y ~X1, plot = "ROC")
+```
+
+On constate que la courbe est proche des axes x = 0 et y = 1 ; elle est éloignée de l’axe x = 1/2.
+
+Cela confirme que le modèle est correct.
+
+L’aide de la courbe ROC est de 0.857.
+
+**Modélisation probit**
+
+Estimation
+
+```{r}
+library(stats)
+reg2 = glm(Y ~X1, family = binomial(link = "probit"))
+summary(reg2)
+```
+
+On remarque que le AIC du nouveau modèle est plus petit que celui du premier, mais c’est tellement
+
+infime qu’il est difficile d’en conclure quelque chose.
+
+On peut comparer la significativité des 2 modèles avec les commandes :
+
+```{r}
+anova(reg, reg2)
+```
+
+Cela renvoie : p-valeur = 0.16492 \> 0.05.
+
+Ainsi, les modèles ne sont pas significativement différents.
+
+L’estimation ponctuelle de p(x) avec cette nouvelle modélisation est
+
+```{r}
+#que l’on peut représenter graphiquement avec les commandes :
+plot(X1, Y)
+curve(predict(reg2, data.frame(X1 = x), type = "response"), col = "red",add = T)
+```
+
+**Conclusion**
+
+On a construit un modèle de régression logistique satisfaisant pour expliquer Y à partir de X1.
+
+Une valeur anormale est éventuellement à traiter.
+
+**Etude 4 : Marques**
+
+**Contexte**
+
+On s’intéresse au choix d’une marque de produits parmi 3 proposées en fonction de l’âge et du sexe
+
+du client. On dispose de 735 données avec :
+
+— un indicateur de la marque choisie (variable Y ∈ {1, 2, 3}),
+
+— un indicateur de sexe du client (variable X1 ∈ {0, 1} avec X1 = 1 pour homme et X1 = 0 pour femme),
+
+— l’âge du client (variable X2).
+
+On souhaite expliquer Y à partir de X1 et X2.
+
+Les données sont disponibles ici :
+
+```{r}
+w<-read.table("C:/Users/DELL/Desktop/Seme City/Cours du Bachelor/Cours/TP's/Jeux de données/Etude9.txt", header = TRUE, sep = "")
+head(w)
+```
+
+```{r}
+attach(w)
+```
+
+```{r}
+#On précise que X1 est une variable qualitative (binaire) en faisant :
+X1 = as.factor(X1)
+```
+
+**Régression multinomiale (polytomique non-ordonnée)**
+
+**Objectif** : On souhaite expliquer une variable qualitative $Y$ à $m$ modalités $u_1, \ldots, u_m$ à partir de $p$ variables $X_1, \ldots, X_p$.
+
+**Données:** Les données dont on dispose sont $n$ observations de $\left(Y, X_1, \ldots, X_p\right)$ notées $\left(y_1, x_{1,1}, \ldots, x_{p, 1}\right), \ldots,\left(y_n, x_{1, n}, \ldots, x_{p, n}\right)$. Pour tout $i \in\{1, \ldots, n\}$, on a donc $y_i \in\left\{u_1, \ldots, u_m\right\}$.
+
+**Estimation :** Pour tout $k \in\{1, \ldots, m\}$, on souhaite estimer la probabilité inconnue
+
+$$
+p_k(x)=\mathbb{P}\left(\left\{Y=u_k\right\} \mid\left\{\left(X_1, \ldots, X_p\right)=x\right\}\right), \quad x=\left(x_1, \ldots, x_p\right),
+$$
+
+à l'aide des données.
+
+**Hypothèse :** On suppose que les modalités de $Y$ sont sans lien hiérarchique/ordre.
+
+**Modèle de régression multinomiale** : Le modèle de régression multinomiale (ou polytomique nonordonnée) est caractérisé par : pour tout $i \in\{1, \ldots, n\}$, $\circ\left(x_{1, i}, \ldots, x_{p, i}\right)$ est une réalisation du vecteur aléatoire réel $\left(X_1, \ldots, X_p\right)$,
+
+o sachant que $\left(X_1, \ldots, X_p\right)=\left(x_{1, i}, \ldots, x_{p, i}\right)=x_i, y_i$ est une réalisation d'une var $Y_i$ dont la loi est donnée par
+
+$$
+\mathbb{P}\left(Y_i=u_k\right)=\mathbb{P}\left(\left\{Y=u_k\right\} \mid\left\{\left(X_1, \ldots, X_p\right)=x_i\right\}\right),
+$$
+
+o pour tout $k \in\{2, \ldots, m\}$, on a
+
+$$
+\ln \left(\frac{p_k(x)}{p_1(x)}\right)=\beta_0^{(k)}+\beta_1^{(k)} x_1+\ldots+\beta_p^{(k)} x_p, \quad x=\left(x_1, \ldots, x_p\right),
+$$
+
+où $\beta_0^{(k)}, \ldots, \beta_p^{(k)}$ sont des coefficients réels inconnus. Soit encore :
+
+$$
+p_k(x)=\frac{\exp \left(\beta_0^{(k)}+\beta_1^{(k)} x_1+\ldots+\beta_p^{(k)} x_p\right)}{1+\sum_{k=2}^m \exp \left(\beta_0^{(k)}+\beta_1^{(k)} x_1+\ldots+\beta_p^{(k)} x_p\right)}
+$$
+
+Notons que, pour $k=1$, on a
+
+$$
+p_1(x)=1-\sum_{k=2}^m p_k(x) .
+$$
+
+**Nuage de points**
+
+On trace le nuage de points
+
+```{r}
+plot(X2, Y)
+```
+
+Notons que les modalités sont sans lien hiérarchique/ordre. On adopte le modèle de régression multinomiale : pour tout $k \in\{2,3\}$,
+
+$$
+\ln \left(\frac{p_k(x)}{p_1(x)}\right)=\beta_0^{(k)}+\beta_1^{(k)} x_1+\beta_2^{(k)} x_2,
+$$
+
+soit encore,
+
+$$
+p_k(x)=\frac{\exp \left(\beta_0^{(k)}+\beta_1^{(k)} x_1+\beta_2^{(k)} x_2\right)}{1+\sum_{k=2}^3 \exp \left(\beta_0^{(k)}+\beta_1^{(k)} x_1+\beta_2^{(k)} x_2\right)},
+$$
+
+où $\beta_0^{(k)}, \beta_1^{(k)}, \beta_2^{(k)}$ désigne 3 réels inconnus.
+
+Notons que $p_1(x)=1-\left(p_2(x)+p_3(x)\right)$.
+
+Objectifs : Estimer les paramètres inconnus à partir des données et étudier la qualité du modèle.
+
+**Estimations**
+
+La modélisation de la régression multinomiale se fait par les commandes :
+
+```{r}
+library(nnet)
+reg = multinom(Y ~X1 + X2)
+
+```
+
+On estime les coefficients de régression inconnus en faisant :
+
+```{r}
+summary(reg)
+```
+
+# Interprètation des coefficients
+
+2 Équations estimées Pour la catégorie $\mathrm{Y}=2$ (vs $\mathrm{Y}=1$ )
+
+$$
+\log \left(\frac{P(Y=2)}{P(Y=1)}\right)=-11.77+0.524 X_1+0.368 X_2
+$$
+
+Pour la catégorie $\mathrm{Y}=3$ (vs $\mathrm{Y}=1$ )
+
+$$
+\log \left(\frac{P(Y=3)}{P(Y=1)}\right)=-22.72+0.466 X_1+0.686 X_2
+$$
+
+Interprétation des coefficients (en termes d'odds ratios) Dans un logit multinomial, on interprète $\exp (\beta)$.
+
+◇ Effet de X1
+
+Catégorie 2 vs 1
+
+\- Coefficient : 0.524
+
+\- Odds ratio :
+
+$$
+\exp (0.524) \approx 1.69
+$$
+
+Interprétation :
+
+À $X_2$ constant, une unité supplémentaire de $X_1$ multiplie par 1,69 les chances d'être en catégorie 2 plutôt qu'en catégorie 1 → +69 %.
+
+Catégorie 3 vs 1
+
+\- Coefficient: 0.466
+
+\- Odds ratio :
+
+$$
+\exp (0.466) \approx 1.59
+$$
+
+Interprétation :
+
+Une augmentation de $X_1$ accroît de $59 \%$ les chances d'être en catégorie 3 plutôt qu'en catégorie 1.
+
+Effet de X2
+
+Catégorie 2 vs 1
+
+\- Coefficient : 0.368
+
+\- Odds ratio :
+
+$$
+\exp (0.368) \approx 1.45
+$$
+
+$+45 \%$ sur les chances relatives de $Y=2$ vs $Y=1$.
+
+Catégorie 3 vs 1
+
+\- Coefficient : 0.686
+
+\- Odds ratio :
+
+$$
+\exp (0.686) \approx 1.99
+$$
+
+Les chances d'être en catégorie 3 plutôt qu'en 1 sont presque doublées.
+
+Interprétation des intercepts
+
+\- **Intercepts très négatifs :**
+
+\- -11.77, -22.72
+
+Cela signifie que:
+
+\- quand $X_1=X_2=0$,
+
+\- la probabilité d'être en catégorie 2 ou 3 est quasi nulle,
+
+\- la catégorie 1 est dominante.
+
+**#conclusion :**
+
+◇ X1 et X2 augmentent significativement la probabilité d'appartenir aux catégories 2 et 3 plutôt qu'à la catégorie 1 .
+
+◇ L'effet de X2 est plus fort, surtout pour la catégorie 3.
+
+◇ Les catégories 2 et 3 sont donc associées à des niveaux plus élevés de $X_1$ et $X_2$.
+
+La probabilité qu’un client vérifiant (X1, X2) = (1, 41) = x satisfait Y = uk pour k ∈ {1, 2, 3} est :
+
+```{r}
+predict(reg, data.frame(X1 = "1", X2 = 41), type = "probs")
+```
+
+On constate que la probabilité p3(x) est la plus forte. La modalité la plus probable pour le client considéré est donc u3 = 3.
+
+Cela se confirme avec les commandes :
+
+```{r}
+predict(reg, data.frame(X1 = "1", X2 = 41), type = "class")
+```
+
+On peut aussi déterminer les intervalles de confiance comme suit :
+
+```{r}
+confint(reg, level = 0.95)
+```
+
+**Influence des variables explicatives**
+
+Pour tester la significativité des variables explicatives, on exécute :
+
+```{r}
+z = summary(reg)$coeff / summary(reg)$standard.errors
+pvaleur = 2 * (1 - pnorm(abs(z), 0, 1))
+pvaleur
+```
+
+On peut aussi faire le test statistique global. On considère les hypothèses :
+
+$$
+\begin{aligned}
+H_0: & \beta_1^{(k)}=\beta_2^{(k)}=0 \text { pour tout } k \in\{2,3\} \quad \text { contre } \\
+& H_1: \text { il y a au moins un coefficient non nul. }
+\end{aligned}
+$$
+
+On le met en oeuvre en faisant :
+
+```{r}
+reg0 = multinom(Y ~1)
+rv = reg0$deviance - reg$deviance
+ddl = reg$edf - reg0$edf
+pvaleur = 1 - pchisq(rv, ddl)
+pvaleur
+```
+
+Cela renvoie : p-valeur ' 0. Ainsi, la régression multinomiale est hautement significative
+
+**Qualité du modèle**
+
+On détermine la matrice de confusion du modèle :
+
+```{r}
+#On détermine la matrice de confusion du modèle :
+pr = predict(reg)
+mc = table(Y, pr)
+mc
+```
+
+```{r}
+#On détermine le taux d’erreur :
+t = (sum(mc) - sum(diag(mc))) / sum(mc)
+t
+```
+
+Cela renvoie 0.447619.
+
+Même si ce taux est inférieur à 0.5, il est quand même assez élevé.
+
+Disons que le modèle est d’une qualité prédictive moyenne.
+
+**Étude 5 : Iris**
+
+On peut considérer le jeu de données "iris".
+
+Pour 3 variétés d’iris :
+
+Setosa, Versicolor , Virginica,
+
+et pour 150 iris par variété, on considère les variables :
+
+— la longueur d’un pétale (variable X1),
+
+— la largeur d’un pétale (variable X2),
+
+— la longueur d’un sépale (variable X3),
+
+— la largeur d’un sépale (variable X4).
+
+On cherche à expliquer l’espèce d’iris : {setosa, versicolor, virginica} (variable Y = Species) à partir de X1, X2, X3 et X4.
+
+Ainsi, la problématique est : à partir des données recueillies, peut-on prévoir la variété d’un iris choisit au hasard uniquement à partir des mesures effectuées sur X1, X2, X3 et X4 ?
+
+```{r}
+#On affiche le haut du jeu de données :
+head(iris)
+
+#Un petit résumer de plusieurs aspects :
+str(iris)
+
+#Nous allons mettre en œuvre une régression multinomiale :
+library(nnet)
+reg = multinom(Species ~., data = iris)
+
+#On affiche les estimations ponctuelles :
+summary(reg)
+
+#On détermine la matrice de confusion :
+pr = predict(reg, iris)
+
+#matrice de confusion
+mc = table(iris$Species, pr)
+mc
+
+#On détermine le taux d’erreur :
+t = (sum(mc) - sum(diag(mc))) / sum(mc)
+t
+```
+
+\#**Régression de Poisson**
+
+Objectif : On souhaite expliquer une variable à valeurs entières/variable de comptage $Y$ à partir de $p$ variables $X_1, \ldots, X_p$.
+
+Données : Les données dont on dispose sont $n$ observations de $\left(Y, X_1, \ldots, X_p\right)$ notées $\left(y_1, x_{1,1}, \ldots, x_{p, 1}\right), \ldots,\left(y_n, x_{1, n}, \ldots, x_{p, n}\right)$. Pour tout $i \in\{1, \ldots, n\}$, on a donc $y_i \in \mathbb{N}$.
+
+Estimation : Pour tout $k \in \mathbb{N}$, on souhaite estimer la probabilité inconnue
+
+$$
+p_k(x)=\mathbb{P}\left(\{Y=k\} \mid\left\{\left(X_1, \ldots, X_p\right)=x\right\}\right), \quad x=\left(x_1, \ldots, x_p\right),
+$$
+
+à l'aide des données. Modélisation : On modélise les variables considérées comme des var (définies sur un espace probabilisé $(\Omega, \mathcal{A}, \mathbb{P}))$, en gardant les mêmes notations par convention.
+
+**Modèle de régression de Poisson :** Le modèle de régression de Poisson est caractérisé par :
+
+pour tout $i \in\{1, \ldots, n\}$, $\circ\left(x_{1, i}, \ldots, x_{p, i}\right)$ est une réalisation du vecteur aléatoire réel $\left(X_1, \ldots, X_p\right)$,
+
+\- sachant que $\left(X_1, \ldots, X_p\right)=\left(x_{1, i}, \ldots, x_{p, i}\right)=x_i, y_i$ est une réalisation de
+
+$$
+Y_i \sim \mathcal{P}\left(\lambda\left(x_i\right)\right), \quad \lambda\left(x_i\right)=\mathbb{E}\left(Y \mid\left\{\left(X_1, \ldots, X_p\right)=x_i\right\}\right),
+$$
+
+-   on a
+
+$$
+\ln (\lambda(x))=\beta_0+\beta_1 x_1+\ldots+\beta_p x_p, \quad x=\left(x_1, \ldots, x_p\right),
+$$
+
+où $\beta_0, \ldots, \beta_p$ sont des coefficients réels inconnus. Soit encore :
+
+$$
+\lambda(x)=\exp \left(\beta_0+\beta_1 x_1+\ldots+\beta_p x_p\right) .
+$$
+
+**Étude 6 : Nageurs par régression de poisson**
+
+**Contexte**
+
+On s’intéresse au nombre d’infections de l’oreille de jeunes nageurs. Pour 187 nageurs, on dispose
+
+de :
+
+— un indicateur d’assiduité à la nage (variable X1 ∈ {Freq, Occas}),
+
+— un indicateur sur le lieu habituel de nage (variable X2 ∈ {Beach, NonBeach}),
+
+— un indicateur sur la tranche d’âge (variable X3 ∈ {[15, 19], [20, 24], [25, 29]})
+
+— un indicateur sur le sexe (variable X4 ∈ {Female, M ale}),
+
+— le nombre d’infections de l’oreille (variable Y ∈ N).
+
+On souhaite expliquer Y à partir de X1, X2, X3 et X4.
+
+Les données sont disponibles ici :
+
+```{r}
+detach(w)
+rm(list = ls())
+w<-read.table("C:/Users/DELL/Desktop/Seme City/Cours du Bachelor/Cours/TP's/Jeux de données/Etude10.txt", header = TRUE, sep = "")
+
+str(w)
+library(stats)
+```
+
+```{r}
+detach(w)
+rm(list = ls())
+w<-read.table("C:/Users/DELL/Desktop/Seme City/Cours du Bachelor/Cours/TP's/Jeux de données/Etude10.txt", header = TRUE, sep = "")
+
+str(w)
+library(stats)
+```
+
+**Régression de Poisson**
+
+**Modélisation**
+
+Les variables X1, X2, X3 et X4 sont qualitatives. On définit donc de nouvelles variables correspondants à chacune des modalités :
+
+— pour X1 : X1Occas et X1F req,
+
+— pour X2 : X2Beach et X2NonBeach,
+
+— pour X3 : X3 15 − 19, X3 20 − 24 et X3 25 − 29,
+
+— pour X4 : X4Female et X4Male,
+
+avec, par exemple,
+
+$$
+X 1 O c c a s=\mathbf{1}_{\{X 1=O c c a s\}}
+$$
+
+qui vaut 1 si $X 1$ est égale à la modalité $O c c a s$, et 0 sinon. On en ignore une pour chaque $X i, i \in\{1,2,3,4\}$, pour ne pas créer de la dépendance inutile. Il reste donc 5 variables au total :
+
+$$
+\begin{gathered}
+X 1 O c c a s=\mathbf{1}_{\{X 1=\text { Occas }\}}, \quad X 2 \text { NonBeach }=\mathbf{1}_{\{X 2=\text { NonBeach }\}}, \quad X 320-24=\mathbf{1}_{\{X 3=20-24\}} \\
+X 325-29=\mathbf{1}_{\{X 3=25-29\}}, \quad X 4 \text { Male }=\mathbf{1}_{\{X 4=\text { Male }\}} .
+\end{gathered}
+$$
+
+Sachant que
+
+$$
+\left\{(X 1 O c c a s, X 2 N o n B e a c h, X 320-24, X 325-29, X 4 M a l e)=\left(x_1, x_2, x_3, x_4, x_5\right)=x\right\}
+$$
+
+comme $Y$ est une variable de comptage à valeurs entières, on peut supposer que $Y \sim \mathcal{P}(\lambda(x))$, où $\lambda(x)$ désigne le nombre moyen inconnu d'infections.
+
+On veut estimer $\lambda(x)$ à partir des donné
+
+Posons
+
+\begin{tabular}{|c|c|c|c|c|c|c|c|c|c|c|c|c|c|}
+\hline$u_0$ & $u_1$ & $u_2$ & $u_3$ & $u_4$ & $u_5$ & $u_6$ & $u_7$ & $u_8$ & $u_9$ & $u_{10}$ & $u_{11}$ & $u_{12}$ & $u_{13}$ \\
+\hline 1 & $x_1$ & $x_2$ & $x_3$ & $x_4$ & $x_5$ & $x_1 x_2$ & $x_1 x_3$ & $x_1 x_4$ & $x_1 x_5$ & $x_2 x_3$ & $x_2 x_4$ & $x_2 x_5$ & $x_3 x_5$ \\
+\hline
+\end{tabular}
+\begin{tabular}{|c|c|c|c|c|c|c|c|c|c|}
+\hline$u_{14}$ & $u_{15}$ & $u_{16}$ & $u_{17}$ & $u_{18}$ & $u_{19}$ & $u_{20}$ & $u_{21}$ & $u_{22}$ & $u_{23}$ \\
+\hline$x_4 x_5$ & $x_1 x_2 x_3$ & $x_1 x_2 x_4$ & $x_1 x_2 x_5$ & $x_1 x_3 x_5$ & $x_1 x_4 x_5$ & $x_2 x_3 x_5$ & $x_2 x_4 x_5$ & $x_1 x_2 x_3 x_5$ & $x_1 x_2 x_4 x_5$ \\
+\hline
+\end{tabular}
+
+On adopte le modèle de régression de Poisson (avec interactions car on travaille avec des variables qualitatives) :
+
+$$
+\ln (\lambda(x))=\sum_{i=0}^{23} \beta_i u_i
+$$
+
+où et $\beta_0, \ldots, \beta_{23}$ sont des réels inconnus. Objectifs : Estimer les paramètres inconnus à partir des données et étudier la qualité du modèle.
+
+**Estimations**
+
+La modélisation de la régression de Poisson (avec interactions) et les estimations des paramètres par la méthode du $m v$ s'obtiennent par les commandes:
+
+```{r}
+library(stats)
+reg = glm(Y ~ X1 * X2 * X3 * X4, family = poisson,data = w)
+summary(reg)
+
+```
+
+On a les estimations ponctuelles des coefficients β0, . . . , β23, ainsi que les degrés de significativité
+
+des variables considérées sur Y .
+
+## Interprétation de l’intercept
+
+### 🔹 Intercept = 0.3567 (p = 0.370)
+
+◇ Intercept $=0.3567(\mathrm{p}=0.370)$
+
+$$
+\log \left(\mu_0\right)=0.3567 \quad \Rightarrow \quad \mu_0=\exp (0.3567) \approx 1.43
+$$
+
+□ Interprétation Pour un individu de référence sur toutes les variables, le nombre moyen attendu d'événements est environ 1,43.
+
+Non significatif → estimation peu précise.
+
+✅ **Interprétation**\
+Pour un individu **de référence sur toutes les variables**, le nombre moyen attendu d’événements est **environ 1,43**.
+
+❌ Non significatif → estimation peu précise.
+
+## Effets principaux (effets marginaux conditionnels)
+
+◇ X1Occas $=0.1133(\mathrm{p}=0.833)$
+
+$$
+\exp (0.1133) \approx 1.12
+$$
+
+→ À caractéristiques identiques, être Occas augmente l'espérance de $Y$ d'environ 12 %, $\mathbb{X}$ effet non significatif.
+
+◇ X2NonBeach $=0.0488(\mathrm{p}=0.953)$
+
+$$
+\exp (0.0488) \approx 1.05
+$$
+
+→ Le lieu NonBeach a un effet quasi nul, totalement non significatif.
+
+◇ $X 320-24=-1.0498(p=0.238)$
+
+$$
+\exp (-1.0498) \approx 0.35
+$$
+
+→ Les individus de $\mathbf{2 0}-\mathbf{2 4}$ ans ont une espérance de $Y$ réduite d'environ $\mathbf{6 5} \%$ p rapport à la catégorie d'âge de référence, effet important mais non significatif (forte incertitude).
+
+◇ $X 325-29=-0.3567(\mathrm{p}=0.667)$
+
+$$
+\exp (-0.3567) \approx 0.70
+$$
+
+→ Baisse d'environ $30 \%$, mais non significative.
+
+La valeur prédite de Y quand X1 = Occas, X2 = ”NonBeach”, X3 = ”25 − 29”,
+
+X4 = ”M ale” (par exemple) est donnée par :
+
+```{r}
+predict.glm(reg, data.frame(X1 = "Occas", X2 = "NonBeach", X3 = "25-29",
+X4 = "Male"), type = "response")
+```
+
+Ainsi, le nombre moyen d’infections pour un individu vérifiant les modalités précédentes est de
+
+3.571429.
+
+La probabilité que cet individu satisfait Y = 5, i.e.,
+
+$$
+\widehat{p}_5(x)=\exp (-\widehat{\lambda}(x)) \frac{(\widehat{\lambda}(x))^5}{5!}
+$$
+
+est donnée par :
+
+```{r}
+probs = dpois(5, 3.571429)
+probs
+```
+
+Cela renvoie 0.1361372.
+
+On peut aussi s’intéresser à la significativité de la régression : On considère les hypothèses :
+
+H0 : β1 = β2 = . . . = β23 = 0
+
+contre
+
+H1 : il y a au moins un coefficient non nul.
+
+On le met en œuvre avec les commandes :
+
+```{r}
+reg = glm(Y ~X1 * X2 * X3 * X4, family = poisson,data = w)
+reg0 = glm(Y ~1, family = poisson,data = w)
+anova(reg0, reg, test = "Chisq")
+```
+
+Cela renvoie : p-valeur = 3e − 15 ∗ ∗∗ \< 0.001. La régression est donc hautement significative.
+
+On peut s’intéresser :
+
+— aux intervalles de confiance pour β0, . . . , β23 au niveau 95% (par exemple) :
+
+```{r}
+confint.default(reg, level = 0.95)
+```
+
+— à l’intervalle de confiance pour λ(x) au niveau 95% avec la valeur de x précédente :
+
+```{r}
+loglamb = predict.glm(reg, data.frame(X1 = "Occas", X2 = "NonBeach",X3 = "25-29", X4 = "Male"), se.fit = TRUE)
+icloglamb = c(loglamb$fit - 1.96 * loglamb$se.fit,
+loglamb$fit + 1.96 * loglamb$se.fit)
+ic = exp(icloglamb)
+ic
+```
+
+**Pertinence du modèle**
+
+On peut étudier la pertinence du modèle de régression de Poisson avec :
+
+— le test de Hosmer-Lemeshow :
+
+
+```{r}
+library(ResourceSelection)
+hoslem.test(Y, fitted(reg), g = 10)
+```
+
+Cela renvoie : p-valeur= 1 \> 0.05, donc le modèle est bien adapté au problème.
+
+— l’utilisation des résidus de Pearson :
+
+```{r}
+s2 = sum(residuals(reg, type = "pearson")^2)
+ddl = df.residual(reg)
+pvaleur = 1 - pchisq(s2, ddl)
+pvaleur
+```
+
+Cela renvoie : p-valeur' 0 \< 0.05, ce qui contredit la conclusion du test de Hosmer-Lemeshow.
+
+— La règle du pouce donne :
+
+$$
+\frac{D}{n-(p+1)}=\frac{703.72}{263}=2.675741
+$$
+
+lequel est bien plus grand que 1 . Il y a manifestement un problème de modélisation.
+
+**Détection des valeurs anormales**
+
+On peut étudier la présence de valeurs anormales en calculant les résidus de Pearson et identifier
+
+ceux dont la magnitude dépasse 2 :
+
+```{r}
+e = rstandard(reg, type = "pearson")
+sum(abs(e) > 2)
+```
+
+Ainsi, d’après ce critère mathématique, il y a 35 valeurs anormales.
+
+Voyons si cela ressort avec les distances de Cook :
+
+```{r}
+cooks.distance(reg)[cooks.distance(reg) > 1]
+```
+
+Les résultats semblent contradictoires, peut-être à cause d’une dispersion anormale des valeurs
+
+**Étude de la dispersion**
+
+On peut peut visualiser l’éventuelle anormalité de la dispersion en faisant :
+
+```{r}
+plot(log(fitted(reg)), log((Y - fitted(reg))^2))
+```
+
+Le nuage de points est difficilement ajustable par une droite, notamment à cause de plusieurs points
+
+excentrés.
+
+On peut également mettre en relief cette dispersion anormale avec le test de Cameron et Trivedi :
+
+```{r}
+library(AER)
+dispersiontest(reg)
+```
+
+Cela renvoie : p-valeur = 3.376e − 05 \< 0.05. L’anormalité de la dispersion est confirmée.
+
+On peut corriger cela en injectant son estimation dans le modèle :
+
+```{r}
+phi = sum(residuals(reg, type = "pearson")^2) / df.residual(reg)
+summary(reg, dispersion = phi)
+```
+
+Les estimations ponctuelles ne changent pas
+
+En revanche, la significativité des variables explicatives sur Y change.
+
+Après cette correction, on constate qu’aucune variable n’est significative.
+
+**Conclusion**
+
+On a construit un modèle de régression de Poisson pour traiter le problème. Toutefois, plusieurs indicateurs montrent qu’il n’est pas très bien adapté au problème, même si une correction de dispersion améliore certains aspects.
